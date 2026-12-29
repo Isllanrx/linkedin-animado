@@ -1,4 +1,4 @@
-import { inspectImageWasm } from "./wasm-bridge.js";
+pub const APP_JS: &str = r#"import { inspectImageWasm } from "./wasm-bridge.js";
 
 const LI_MATCH = "*://*.linkedin.com/*";
 const LI_PROFILE_MATCH = "*://*.linkedin.com/in/*";
@@ -313,3 +313,4 @@ els.drop.ondrop = (e) => {
 
 checkTabs();
 chrome.runtime.connect({ name: PANEL_PORT });
+"#;

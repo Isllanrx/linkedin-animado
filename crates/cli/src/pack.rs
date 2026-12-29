@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::ext::write_extension_files;
 use crate::icons::generate_all_icons;
 use crate::zip::zip_directory;
 
@@ -12,26 +13,10 @@ pub struct PackResult {
     pub zip_path: Option<PathBuf>,
 }
 
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
-    fs::create_dir_all(dst).map_err(|e| format!("Falha ao criar {}: {e}", dst.display()))?;
-    for entry in fs::read_dir(src).map_err(|e| format!("Falha ao ler {}: {e}", src.display()))? {
-        let entry = entry.map_err(|e| format!("Erro de leitura em {}: {e}", src.display()))?;
-        let path = entry.path();
-        let target = dst.join(entry.file_name());
-        if path.is_dir() {
-            copy_dir_recursive(&path, &target)?;
-        } else {
-            fs::copy(&path, &target)
-                .map_err(|e| format!("Falha ao copiar {}: {e}", path.display()))?;
-        }
-    }
-    Ok(())
-}
-
 fn find_workspace_root() -> Result<PathBuf, String> {
     let mut cur = env::current_dir().map_err(|e| format!("Erro ao obter cwd: {e}"))?;
     loop {
-        if cur.join("Cargo.toml").is_file() && cur.join("extension").is_dir() {
+        if cur.join("Cargo.toml").is_file() && cur.join("crates").is_dir() {
             return Ok(cur);
         }
         if !cur.pop() {
@@ -81,7 +66,7 @@ pub fn pack_extension(out_dir: &Path, zip_path: Option<&Path>) -> Result<PackRes
     if abs_out.exists() {
         fs::remove_dir_all(&abs_out).map_err(|e| format!("Falha ao limpar saida: {e}"))?;
     }
-    copy_dir_recursive(&root.join("extension"), &abs_out)?;
+    write_extension_files(&abs_out)?;
 
     let wasm_dir = abs_out.join("wasm");
     fs::create_dir_all(&wasm_dir).map_err(|e| format!("Falha ao criar pasta wasm: {e}"))?;

@@ -1,4 +1,5 @@
 mod crc;
+mod ext;
 mod icons;
 mod media;
 mod pack;
