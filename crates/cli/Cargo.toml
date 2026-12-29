@@ -1,0 +1,13 @@
+[package]
+name = "linkedin-animado-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "linkedin-animado"
+path = "src/main.rs"
+
+[dependencies]
+linkedin-animado-core = { path = "../core" }

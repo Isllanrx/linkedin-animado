@@ -1,0 +1,8 @@
+/target
+/dist
+*.log
+.env
+.env.*
+graphify-out/cache/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,17 @@
+[workspace]
+members = ["crates/core", "crates/wasm", "crates/cli"]
+resolver = "2"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+authors = ["Isllan Toso"]
+repository = "https://github.com/Isllanrx/linkedin-animado"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

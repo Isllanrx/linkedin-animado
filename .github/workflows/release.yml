@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Empacotar extensao Chrome MV3
+        run: cargo run -p linkedin-animado-cli -- pack-ext --out dist/chrome-mv3 --zip "dist/linkedin-animado-chrome-${GITHUB_REF_NAME}.zip"
+      - name: Publicar artefato na GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/linkedin-animado-chrome-*.zip
+          generate_release_notes: true
