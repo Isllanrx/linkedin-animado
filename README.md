@@ -5,68 +5,68 @@
 <h1 align="center">LinkedIn Animado</h1>
 
 <p align="center">
-  Extensão Chrome e CLI para publicar <strong>GIF animado na foto de perfil</strong> e <strong>PNG HDR na capa</strong> do LinkedIn.
+  Chrome extension and CLI to upload an <strong>animated GIF profile photo</strong> or an <strong>HDR PNG banner</strong> to LinkedIn.
 </p>
 
 <p align="center">
   <a href="https://github.com/Isllanrx/linkedin-animado/actions/workflows/ci.yml"><img src="https://github.com/Isllanrx/linkedin-animado/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/Isllanrx/linkedin-animado/releases"><img src="https://img.shields.io/github/v/release/Isllanrx/linkedin-animado?color=0a66c2" alt="Release" /></a>
   <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-0ea5e9" alt="Chrome Manifest V3" />
-  <img src="https://img.shields.io/badge/uso-educacional-15803d" alt="Projeto educacional" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="Licença MIT" /></a>
+  <img src="https://img.shields.io/badge/purpose-educational-15803d" alt="Educational project" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
 <p align="center">
-  <img src="docs/preview-extensao.png" alt="Interface da extensão LinkedIn Animado" width="380" />
+  <img src="docs/preview-extensao.png" alt="LinkedIn Animado Chrome extension side panel" width="380" />
 </p>
 
-> **Projeto educacional** desenvolvido por **Isllan Toso** para estudar pipelines de upload no navegador, análise binária de imagens e comportamento de transcoding server-side. Sem afiliação com LinkedIn Corporation; use por sua conta e risco.
+> **Educational project** built by **Isllan Toso** to explore browser upload pipelines, binary image parsing in WebAssembly, and server-side media transcoding behavior. Not affiliated with LinkedIn Corporation. Use at your own risk.
 
-## A história por trás do problema
+## The story behind it
 
-Ao tentar colocar uma foto animada no perfil do LinkedIn, surge uma limitação curiosa: o servidor do LinkedIn **aceita e preserva GIFs animados** na foto de perfil, mas a interface web bloqueia isso antes mesmo do envio.
+Trying to set an animated profile picture on LinkedIn uncovers an interesting quirk: LinkedIn's backend **actually keeps GIF animation** on profile photos, but the web app strips it before the file ever leaves your browser.
 
-No navegador, o editor de corte desenha a imagem em um `<canvas>` e exporta um arquivo estático antes de fazer o `PUT` de upload. Ou seja, o servidor nunca chega a receber o GIF original.
+When you pick an image in LinkedIn's crop dialog, the browser draws it onto a `<canvas>` and uploads a flat, static file in the `PUT` request. The server never gets to see the original GIF.
 
-Durante os testes práticos também ficou claro como cada endpoint se comporta no servidor:
+Testing every target and format also shows where the server draws the line:
 
-| Onde | Formato enviado | O que sobrevive no servidor |
+| Surface | Uploaded format | What survives on LinkedIn |
 | --- | --- | --- |
-| **Foto de perfil** | GIF animado | Mantém animação (ideal `320x320` ou `400x400`, abaixo de 3.5 MB) |
-| **Foto de perfil** | PNG HDR (`cICP`/`iCCP`) | Preserva perfil HDR |
-| **Capa do perfil** | PNG HDR (`cICP`/`iCCP`) | Preserva perfil HDR no JPEG gerado (`1400x350`) |
-| **Capa do perfil** | GIF ou APNG | Sempre convertido em JPEG estático no servidor |
+| **Profile photo** | Animated GIF | Stays animated (best at `320x320` or `400x400`, under 3.5 MB) |
+| **Profile photo** | HDR PNG (`cICP`/`iCCP`) | Keeps HDR color profile |
+| **Profile banner** | HDR PNG (`cICP`/`iCCP`) | Keeps HDR profile inside the served JPEG (`1400x350`) |
+| **Profile banner** | GIF or APNG | Always flattened into a static JPEG on the server |
 
-## A solução
+## How it solves the problem
 
-O **LinkedIn Animado** resolve o fluxo completo em duas frentes locais (sem servidores externos e sem enviar dados para terceiros):
+Everything runs locally on your machine with no external servers or tracking:
 
-1. **Extensão para Chrome (Manifest V3):** analisa os bytes reais do arquivo antes do envio, informa o que sobrevive no servidor e substitui o corpo do `PUT` de exibição no momento do upload normal do LinkedIn — deixando validação, autenticação e salvamento seguirem o fluxo padrão da conta.
-2. **CLI de preparo de mídia:** transforma vídeos curtos ou Live Photos (`.mov`) em **GIFs com efeito boomerang contínuo** (ida e volta sem salto perceptível no loop, na dimensão e peso ideais para o avatar), além de extrair até 5 slides `1584x396` para quem usa o Slideshow oficial do LinkedIn Premium Business na capa.
+1. **Chrome extension (Manifest V3):** reads the raw file bytes locally, tells you upfront what will survive LinkedIn's transcoder, and swaps the body of the display `PUT` request during your normal upload. Auth, validation, and saving stay untouched.
+2. **Media CLI:** turns short clips or iPhone Live Photos (`.mov`) into **seamless boomerang GIFs** (forward and reverse without frame jumps or pauses, sized for LinkedIn avatars), and can extract up to 5 `1584x396` slides for LinkedIn Premium Business banner slideshows.
 
-## Como usar a extensão
+## Install the extension
 
-1. Baixe e extraia `linkedin-animado-chrome-v1.0.0.zip` na aba **Releases**.
-2. Abra `chrome://extensions`, ative o **Modo do desenvolvedor** e clique em **Carregar sem compactação** selecionando a pasta extraída.
-3. Abra seu perfil no LinkedIn e clique no ícone **LinkedIn Animado**.
-4. Arraste seu GIF (para avatar) ou PNG HDR (para avatar ou capa). Quando o status indicar **Armado**, faça a troca da foto normalmente no LinkedIn, ignore a prévia estática e clique em **Salvar alterações**.
+1. Download and unzip `linkedin-animado-chrome-v1.0.0.zip` from **Releases**.
+2. Open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked** pointing to the unzipped folder.
+3. Open your LinkedIn profile and click the **LinkedIn Animado** toolbar icon.
+4. Drop your GIF (for avatar) or HDR PNG (for avatar or banner). Once the status turns **Armado**, update your photo on LinkedIn as usual, ignore the static preview, and hit **Save**.
 
-## Preparar seu GIF com loop infinito (PowerShell)
+## Prepare a seamless looping GIF (PowerShell)
 
-Requer `ffmpeg` no `PATH`:
-
-```powershell
-cargo run -p linkedin-animado-cli -- avatar "C:\caminho\video.mov" --out "avatar-animado.gif" --fps 16 --size 320
-```
-
-Outros comandos úteis:
+Requires `ffmpeg` in your `PATH`:
 
 ```powershell
-cargo run -p linkedin-animado-cli -- inspect "avatar-animado.gif" --mode avatar
-cargo run -p linkedin-animado-cli -- banner-slides "animacao.gif" --out-dir "slides-capa" --count 5 --bg "#000000"
+cargo run -p linkedin-animado-cli -- avatar "C:\path\to\clip.mov" --out "avatar.gif" --fps 16 --size 320
 ```
 
-## Compilar a extensão localmente (PowerShell)
+Other handy commands:
+
+```powershell
+cargo run -p linkedin-animado-cli -- inspect "avatar.gif" --mode avatar
+cargo run -p linkedin-animado-cli -- banner-slides "animation.gif" --out-dir "banner-slides" --count 5 --bg "#000000"
+```
+
+## Build from source (PowerShell)
 
 ```powershell
 rustup target add wasm32-unknown-unknown
@@ -74,8 +74,8 @@ cargo nextest run --workspace
 cargo run -p linkedin-animado-cli -- pack-ext --out dist/chrome-mv3 --zip dist/linkedin-animado-chrome-v1.0.0.zip
 ```
 
-## Privacidade e licença
+## Privacy and license
 
-Todo processamento acontece localmente na sua máquina e no seu navegador. Nenhum arquivo, cookie ou token é coletado ou enviado a terceiros.
+All file inspection and upload swapping happen strictly inside your browser. No files, cookies, or session tokens are ever collected or sent anywhere else.
 
-Desenvolvido por **Isllan Toso** sob licença MIT ([LICENSE](LICENSE)).
+Built by **Isllan Toso** under the MIT License ([LICENSE](LICENSE)).
