@@ -1,6 +1,8 @@
+mod crc;
 mod icons;
 mod media;
 mod pack;
+mod zip;
 
 use std::env;
 use std::fs;
@@ -14,9 +16,9 @@ fn print_usage() {
     println!("Uso:");
     println!("  linkedin-animado inspect <arquivo> [--mode avatar|banner]");
     println!(
-        "  linkedin-animado avatar <video_ou_gif> --out <saida.gif> [--fps 16] [--size 320] [--start 0.25] [--end 2.25] [--no-boomerang]"
+        "  linkedin-animado avatar <video_ou_gif> --out <saida.gif> [--fps 16] [--size 320] [--start <s>] [--end <s>] [--crop-y 0.5] [--no-boomerang]"
     );
-    println!("  linkedin-animado banner-slides <gif> --out-dir <pasta> [--count 5]");
+    println!("  linkedin-animado banner-slides <gif> --out-dir <pasta> [--count 5] [--bg #000000]");
     println!(
         "  linkedin-animado pack-ext [--out dist/chrome-mv3] [--zip dist/linkedin-animado-chrome-v1.0.0.zip]"
     );
@@ -78,12 +80,11 @@ fn run_avatar(args: &[String]) -> Result<(), String> {
     let size: u32 = flag_value(args, "--size")
         .and_then(|v| v.parse().ok())
         .unwrap_or(320);
-    let start: f64 = flag_value(args, "--start")
+    let start_secs: Option<f64> = flag_value(args, "--start").and_then(|v| v.parse().ok());
+    let end_secs: Option<f64> = flag_value(args, "--end").and_then(|v| v.parse().ok());
+    let crop_y: f64 = flag_value(args, "--crop-y")
         .and_then(|v| v.parse().ok())
-        .unwrap_or(0.25);
-    let end: f64 = flag_value(args, "--end")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2.25);
+        .unwrap_or(0.5);
     let boomerang = !has_flag(args, "--no-boomerang");
 
     let cfg = media::AvatarConfig {
@@ -91,8 +92,9 @@ fn run_avatar(args: &[String]) -> Result<(), String> {
         output: PathBuf::from(&out),
         fps,
         size,
-        start_secs: start,
-        end_secs: end,
+        start_secs,
+        end_secs,
+        crop_y,
         boomerang,
     };
     let size_bytes = media::generate_avatar_gif(&cfg)?;
@@ -116,8 +118,9 @@ fn run_banner_slides(args: &[String]) -> Result<(), String> {
     let count: usize = flag_value(args, "--count")
         .and_then(|v| v.parse().ok())
         .unwrap_or(5);
+    let bg = flag_value(args, "--bg").unwrap_or_else(|| "#000000".to_string());
     let files =
-        media::generate_banner_slides(&PathBuf::from(input), &PathBuf::from(&out_dir), count)?;
+        media::generate_banner_slides(&PathBuf::from(input), &PathBuf::from(&out_dir), count, &bg)?;
     println!("{} slides 1584x396 gerados em {}:", files.len(), out_dir);
     for file in files {
         println!("  {}", file.display());

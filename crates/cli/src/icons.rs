@@ -1,17 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-fn crc32(data: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &byte in data {
-        crc ^= u32::from(byte);
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xedb8_8320 & mask);
-        }
-    }
-    !crc
-}
+use crate::crc::crc32;
 
 fn adler32(data: &[u8]) -> u32 {
     let mut s1 = 1u32;
@@ -25,12 +15,11 @@ fn adler32(data: &[u8]) -> u32 {
 
 fn zlib_store(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len() + (raw.len() / 65_535 + 1) * 5 + 6);
-    out.push(0x78);
-    out.push(0x01);
+    out.extend_from_slice(&[0x78, 0x01]);
     let mut offset = 0usize;
     while offset < raw.len() {
         let end = (offset + 65_535).min(raw.len());
-        let is_final = if end == raw.len() { 1u8 } else { 0u8 };
+        let is_final = u8::from(end == raw.len());
         let len = (end - offset) as u16;
         out.push(is_final);
         out.extend_from_slice(&len.to_le_bytes());
@@ -47,8 +36,7 @@ fn push_chunk(png: &mut Vec<u8>, tag: &[u8; 4], payload: &[u8]) {
     let start = png.len();
     png.extend_from_slice(tag);
     png.extend_from_slice(payload);
-    let sum = crc32(&png[start..]);
-    png.extend_from_slice(&sum.to_be_bytes());
+    png.extend_from_slice(&crc32(&png[start..]).to_be_bytes());
 }
 
 fn encode_rgba_png(size: u32, rgba: &[u8]) -> Vec<u8> {
@@ -65,8 +53,7 @@ fn encode_rgba_png(size: u32, rgba: &[u8]) -> Vec<u8> {
         raw.push(0);
         raw.extend_from_slice(&rgba[y * row_len..(y + 1) * row_len]);
     }
-    let compressed = zlib_store(&raw);
-    push_chunk(&mut png, b"IDAT", &compressed);
+    push_chunk(&mut png, b"IDAT", &zlib_store(&raw));
     push_chunk(&mut png, b"IEND", &[]);
     png
 }
@@ -84,27 +71,23 @@ fn sample_pixel(u: f32, v: f32) -> [f32; 4] {
     let mut b = 194.0 * (1.0 - t) + 233.0 * t;
 
     let dist = (x * x + y * y).sqrt();
-    if (dist - 0.54).abs() < 0.075 {
+    let in_ring = (dist - 0.54).abs() < 0.075;
+    let in_play = (-0.18..=0.30).contains(&x) && y.abs() <= (0.30 - x) * 0.64;
+    if in_ring || in_play {
         r = 255.0;
         g = 255.0;
         b = 255.0;
     }
 
-    let in_triangle = (-0.18..=0.30).contains(&x) && y.abs() <= (0.30 - x) * 0.64;
-    if in_triangle {
-        r = 255.0;
-        g = 255.0;
-        b = 255.0;
-    }
-
-    if squircle > 0.84 {
-        let edge = ((0.92 - squircle) / 0.08).clamp(0.0, 1.0);
-        return [r, g, b, edge * 255.0];
-    }
-    [r, g, b, 255.0]
+    let alpha = if squircle > 0.84 {
+        ((0.92 - squircle) / 0.08).clamp(0.0, 1.0) * 255.0
+    } else {
+        255.0
+    };
+    [r, g, b, alpha]
 }
 
-fn render_icon(size: u32) -> Vec<u8> {
+pub fn render_icon(size: u32) -> Vec<u8> {
     let mut rgba = vec![0u8; (size as usize) * (size as usize) * 4];
     let inv = 1.0 / (size as f32);
     for y in 0..size {
@@ -132,9 +115,23 @@ fn render_icon(size: u32) -> Vec<u8> {
 pub fn generate_all_icons(icons_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(icons_dir).map_err(|e| format!("Falha ao criar pasta de icones: {e}"))?;
     for size in [16u32, 32, 48, 96, 128] {
-        let png = render_icon(size);
         let path = icons_dir.join(format!("{size}.png"));
-        fs::write(&path, png).map_err(|e| format!("Falha ao salvar {}: {e}", path.display()))?;
+        fs::write(&path, render_icon(size))
+            .map_err(|e| format!("Falha ao salvar {}: {e}", path.display()))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::render_icon;
+    use linkedin_animado_core::{ImageFormat, sniff_image};
+
+    #[test]
+    fn generates_valid_png_icon() {
+        let bytes = render_icon(48);
+        let info = sniff_image(&bytes);
+        assert_eq!(info.format, ImageFormat::Png);
+        assert_eq!((info.width, info.height), (48, 48));
+    }
 }

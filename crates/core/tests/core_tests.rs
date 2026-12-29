@@ -1,17 +1,12 @@
 use linkedin_animado_core::json::report_to_json;
-use linkedin_animado_core::{
-    EndpointClass, EndpointKind, ImageFormat, TargetMode, Tone, UploadTarget, classify_endpoint,
-    inspect_bytes, redact_header, safe_url, sanitize_mime, sniff_image,
-};
+use linkedin_animado_core::{ImageFormat, TargetMode, Tone, inspect_bytes, sniff_image};
 
 fn make_gif_two_frames(with_loop: bool) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(b"GIF89a");
     out.extend_from_slice(&320u16.to_le_bytes());
     out.extend_from_slice(&320u16.to_le_bytes());
-    out.push(0x00);
-    out.push(0x00);
-    out.push(0x00);
+    out.extend_from_slice(&[0x00, 0x00, 0x00]);
     if with_loop {
         out.extend_from_slice(&[0x21, 0xff, 0x0b]);
         out.extend_from_slice(b"NETSCAPE2.0");
@@ -19,11 +14,7 @@ fn make_gif_two_frames(with_loop: bool) -> Vec<u8> {
     }
     for _ in 0..2 {
         out.push(0x2c);
-        out.extend_from_slice(&[0, 0, 0, 0, 1, 0, 1, 0, 0]);
-        out.push(0x02);
-        out.push(0x02);
-        out.extend_from_slice(&[0x4c, 0x01]);
-        out.push(0x00);
+        out.extend_from_slice(&[0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x4c, 0x01, 0x00]);
     }
     out.push(0x3b);
     out
@@ -35,8 +26,7 @@ fn make_png(width: u32, height: u32, extra_chunk: Option<&[u8; 4]>) -> Vec<u8> {
     out.extend_from_slice(b"IHDR");
     out.extend_from_slice(&width.to_be_bytes());
     out.extend_from_slice(&height.to_be_bytes());
-    out.extend_from_slice(&[8, 2, 0, 0, 0]);
-    out.extend_from_slice(&0u32.to_be_bytes());
+    out.extend_from_slice(&[8, 2, 0, 0, 0, 0, 0, 0, 0]);
     if let Some(tag) = extra_chunk {
         out.extend_from_slice(&4u32.to_be_bytes());
         out.extend_from_slice(tag);
@@ -54,15 +44,14 @@ fn detects_animated_gif_with_infinite_loop() {
     let bytes = make_gif_two_frames(true);
     let info = sniff_image(&bytes);
     assert_eq!(info.format, ImageFormat::Gif);
-    assert_eq!(info.width, 320);
-    assert_eq!(info.height, 320);
-    assert_eq!(info.frames, 2);
+    assert_eq!((info.width, info.height, info.frames), (320, 320, 2));
     assert!(info.animated);
     assert!(info.loops_forever);
 
     let report = inspect_bytes(&bytes, TargetMode::Avatar);
     assert!(!report.blocked);
     assert!(report.checks.iter().any(|c| c.tone == Tone::Ok));
+
     let json = report_to_json(&report);
     assert!(json.contains("\"format\":\"gif\""));
     assert!(json.contains("\"loopsForever\":true"));
@@ -82,7 +71,7 @@ fn warns_when_gif_has_no_infinite_loop() {
 }
 
 #[test]
-fn detects_hdr_png_and_apng() {
+fn detects_hdr_png_and_blocks_apng() {
     let hdr = make_png(1584, 396, Some(b"cICP"));
     let report = inspect_bytes(&hdr, TargetMode::Banner);
     assert_eq!(report.info.format, ImageFormat::Png);
@@ -97,43 +86,19 @@ fn detects_hdr_png_and_apng() {
 }
 
 #[test]
-fn classifies_linkedin_endpoints_and_redacts_secrets() {
-    assert_eq!(
-        classify_endpoint(
-            "https://www.linkedin.com/flagship-web/rsc-action/actions/server-request?action=validateAndUploadProfilePhoto",
-            "POST"
-        ),
-        Some(EndpointClass {
-            kind: EndpointKind::Validate,
-            target: UploadTarget::Avatar
-        })
+fn rejects_unsupported_formats_and_banner_gif_warning() {
+    let svg = b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>";
+    let svg_report = inspect_bytes(svg, TargetMode::Avatar);
+    assert_eq!(svg_report.info.format, ImageFormat::Svg);
+    assert!(svg_report.blocked);
+
+    let gif = make_gif_two_frames(true);
+    let banner_report = inspect_bytes(&gif, TargetMode::Banner);
+    assert!(!banner_report.blocked);
+    assert!(
+        banner_report
+            .checks
+            .iter()
+            .any(|c| c.tone == Tone::Warn && c.text.contains("JPEG estatico"))
     );
-    assert_eq!(
-        classify_endpoint(
-            "https://www.linkedin.com/dms-uploads/sp/sync/v2/D4D03/profile-uploadedImage/B4/0?sig=abc",
-            "PUT"
-        ),
-        Some(EndpointClass {
-            kind: EndpointKind::Put,
-            target: UploadTarget::Avatar
-        })
-    );
-    assert_eq!(
-        classify_endpoint(
-            "https://www.linkedin.com/dms-uploads/sp/sync/v2/D4D03/profile-original-uploadedImage/B4/0",
-            "PUT"
-        ),
-        None
-    );
-    assert_eq!(
-        safe_url("https://www.linkedin.com/x?token=secret"),
-        "https://www.linkedin.com/x"
-    );
-    assert_eq!(redact_header("csrf-token", "ajax:12345"), "[redacted]");
-    assert_eq!(redact_header("content-type", "image/gif"), "image/gif");
-    assert_eq!(
-        sanitize_mime(" Image/GIF ; charset=utf-8 "),
-        Some("image/gif".to_string())
-    );
-    assert_eq!(sanitize_mime("bad mime/type"), None);
 }

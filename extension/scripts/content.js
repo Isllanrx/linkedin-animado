@@ -1,16 +1,5 @@
 (() => {
   const pendingAcks = new Map();
-  let windowStart = Date.now();
-  let count = 0;
-
-  const withinBudget = () => {
-    const now = Date.now();
-    if (now - windowStart > 1000) {
-      windowStart = now;
-      count = 0;
-    }
-    return ++count <= 60;
-  };
 
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
@@ -27,21 +16,15 @@
       return;
     }
 
-    if (!withinBudget()) return;
-
     let payload = null;
     if (d.__laSwapped === true) {
       payload = { kind: "swapped", armId: d.armId, target: d.target, mode: d.mode };
     } else if (d.__laResult === true) {
       payload = { kind: "result", armId: d.armId, capKind: d.capKind, target: d.target, status: d.status };
-    } else if (d.__laDiag === true) {
-      payload = { kind: "diag", entry: d.entry };
     }
     if (!payload) return;
 
-    try {
-      chrome.runtime.sendMessage({ __la: true, ...payload }).catch(() => {});
-    } catch {}
+    chrome.runtime.sendMessage({ __la: true, ...payload }).catch(() => undefined);
   });
 
   const armPage = (msg) =>
@@ -49,7 +32,7 @@
       const armId = String(msg.armId || "");
       const timer = window.setTimeout(() => {
         pendingAcks.delete(armId);
-        resolve({ ok: false, error: "Timeout de resposta do hook da pagina" });
+        resolve({ ok: false, error: "Timeout aguardando o hook da pagina" });
       }, 1200);
       pendingAcks.set(armId, (res) => {
         window.clearTimeout(timer);
@@ -82,13 +65,8 @@
     return false;
   });
 
-  try {
-    chrome.runtime
-      .sendMessage({ __laCmd: "hello" })
-      .then((res) => {
-        if (res && res.__laArm === true) return armPage(res);
-        return undefined;
-      })
-      .catch(() => {});
-  } catch {}
+  chrome.runtime
+    .sendMessage({ __laCmd: "hello" })
+    .then((res) => (res && res.__laArm === true ? armPage(res) : undefined))
+    .catch(() => undefined);
 })();

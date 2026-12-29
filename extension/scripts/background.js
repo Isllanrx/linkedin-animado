@@ -1,10 +1,9 @@
 const LI_MATCH = "*://*.linkedin.com/*";
 const PANEL_PORT = "la-sidepanel";
-const MAX_DIAG = 40;
 
 let memoryPending = null;
 
-chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
 
 const session = chrome.storage.session;
 
@@ -20,13 +19,7 @@ const getPending = async () => {
 };
 
 const getSwap = async () => (await session.get("laSwap")).laSwap || null;
-const setSwap = (laSwap) => session.set({ laSwap }).catch(() => {});
-
-const appendDiag = async (entry) => {
-  const prev = (await session.get("laDiag")).laDiag || [];
-  const next = [...prev.slice(-(MAX_DIAG - 1)), entry];
-  await session.set({ laDiag: next }).catch(() => {});
-};
+const setSwap = (laSwap) => session.set({ laSwap });
 
 const linkedinTabIds = async () =>
   (await chrome.tabs.query({ url: LI_MATCH })).map((t) => t.id).filter((id) => id != null);
@@ -47,17 +40,19 @@ const sendToTab = async (tabId, payload) => {
   try {
     const res = await chrome.tabs.sendMessage(tabId, payload);
     if (!res || res.ok !== false) return true;
-  } catch {}
-  try {
-    await chrome.scripting.executeScript({
-      target: { tabId, allFrames: true },
-      files: ["scripts/content.js"],
-    });
-    const retry = await chrome.tabs.sendMessage(tabId, payload);
-    return !retry || retry.ok !== false;
   } catch {
-    return false;
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId, allFrames: true },
+        files: ["scripts/content.js"],
+      });
+      const retry = await chrome.tabs.sendMessage(tabId, payload);
+      return !retry || retry.ok !== false;
+    } catch {
+      return false;
+    }
   }
+  return false;
 };
 
 const broadcast = async (p, disarmArmId = "") => {
@@ -72,13 +67,13 @@ const broadcast = async (p, disarmArmId = "") => {
 const persistPending = async (p) => {
   memoryPending = p;
   if (!p) {
-    await session.set({ laPending: null }).catch(() => {});
+    await session.set({ laPending: null });
     return;
   }
   try {
     await session.set({ laPending: p });
   } catch {
-    await session.set({ laPending: { ...p, b64: "" } }).catch(() => {});
+    await session.set({ laPending: { ...p, b64: "" } });
   }
 };
 
@@ -89,7 +84,7 @@ const setPending = async (p) => {
   return broadcast(p, prevId);
 };
 
-session.set({ laPending: null }).catch(() => {});
+session.set({ laPending: null }).catch(() => undefined);
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== "complete" || !tab.url || !tab.url.includes("linkedin.com")) return;
@@ -109,10 +104,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   const handle = async () => {
     if (msg.__la === true) {
-      if (msg.kind === "diag" && msg.entry) {
-        await appendDiag(msg.entry);
-        return { ok: true };
-      }
       if (msg.kind === "swapped") {
         const armId = String(msg.armId || "");
         const current = await getPending();
@@ -144,10 +135,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     }
     if (msg.__laCmd === "setPending") {
       return setPending(msg.pending || null);
-    }
-    if (msg.__laCmd === "clearDiag") {
-      await session.set({ laDiag: [] }).catch(() => {});
-      return { ok: true };
     }
     return undefined;
   };

@@ -28,10 +28,6 @@ const els = {
   waiting: $("waiting"),
   waitingText: $("waitingText"),
   keepOpen: $("keepOpen"),
-  mime: $("mime"),
-  diagList: $("diagList"),
-  copyDiag: $("copyDiag"),
-  clearDiag: $("clearDiag"),
   modeButtons: Array.from(document.querySelectorAll(".mode-btn")),
 };
 
@@ -39,7 +35,6 @@ let mode = "avatar";
 let currentFile = null;
 let pending = null;
 let swap = null;
-let diag = [];
 let hasTab = true;
 let error = null;
 
@@ -67,8 +62,6 @@ const openProfileTab = async (reload) => {
     await chrome.tabs.create({ url: LI_PROFILE_URL });
   }
 };
-
-const effectiveCT = () => els.mime.value || (currentFile && currentFile.report.mime) || "application/octet-stream";
 
 function renderResult() {
   const box = els.result;
@@ -114,7 +107,7 @@ function renderInstructions() {
     mode === "avatar"
       ? [
           "Clique na sua foto de perfil no LinkedIn.",
-          "Clique em Atualizar / Carregar foto.",
+          "Clique em Atualizar e depois em Carregar foto.",
           "Selecione qualquer imagem (pode ser o mesmo GIF).",
           "Ignore a previa estatica e clique em Salvar alteracoes.",
         ]
@@ -163,21 +156,15 @@ function render() {
   renderChecks();
   renderInstructions();
   renderResult();
-  els.diagList.textContent = diag.length
-    ? diag
-        .map((d) => `[${d.at}] ${String(d.step).toUpperCase()}(${d.target})${d.status != null ? ` ${d.status}` : ""}: ${d.detail}`)
-        .join("\n")
-    : "Nenhuma requisicao capturada ainda.";
 }
 
 async function syncPending() {
-  const blocked = currentFile ? currentFile.report.blocked && !els.mime.value : true;
   const nextPending =
-    currentFile && !blocked
+    currentFile && !currentFile.report.blocked
       ? {
           armId: makeArmId(),
           b64: currentFile.b64,
-          ct: effectiveCT(),
+          ct: currentFile.report.mime,
           name: currentFile.name,
           mode,
           expiresAt: Date.now() + ARM_TTL_MS,
@@ -240,10 +227,9 @@ chrome.tabs.onUpdated.addListener((_id, info) => {
 });
 chrome.tabs.onRemoved.addListener(() => checkTabs());
 
-chrome.storage.session.get(["laPending", "laSwap", "laDiag"]).then((s) => {
+chrome.storage.session.get(["laPending", "laSwap"]).then((s) => {
   pending = s.laPending || null;
   swap = s.laSwap || null;
-  diag = s.laDiag || [];
   if (pending && pending.mode) mode = pending.mode;
   render();
 });
@@ -251,7 +237,6 @@ chrome.storage.session.get(["laPending", "laSwap", "laDiag"]).then((s) => {
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== "session") return;
   if ("laPending" in c) pending = c.laPending.newValue || null;
-  if ("laDiag" in c) diag = c.laDiag.newValue || [];
   if ("laSwap" in c) {
     swap = c.laSwap.newValue || null;
     error = null;
@@ -292,24 +277,9 @@ els.drop.ondrop = (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) pick(f);
 };
-els.mime.onchange = () => syncPending();
 els.remove.onclick = () => {
   clearFile();
   syncPending();
-};
-els.copyDiag.onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(els.diagList.textContent || "");
-    els.copyDiag.textContent = "Copiado!";
-    window.setTimeout(() => {
-      els.copyDiag.textContent = "Copiar diagnostico";
-    }, 1500);
-  } catch {}
-};
-els.clearDiag.onclick = async () => {
-  await chrome.runtime.sendMessage({ __laCmd: "clearDiag" }).catch(() => {});
-  diag = [];
-  render();
 };
 
 checkTabs();

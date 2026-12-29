@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::icons::generate_all_icons;
+use crate::zip::zip_directory;
 
 pub struct PackResult {
     pub out_dir: PathBuf,
@@ -34,51 +35,9 @@ fn find_workspace_root() -> Result<PathBuf, String> {
             return Ok(cur);
         }
         if !cur.pop() {
-            return Err(
-                "Execute pack-ext a partir da raiz do repositorio linkedin-animado.".to_string(),
-            );
+            return Err("Execute pack-ext na raiz do repositorio linkedin-animado.".to_string());
         }
     }
-}
-
-fn create_zip(src_dir: &Path, zip_path: &Path) -> Result<(), String> {
-    if let Some(parent) = zip_path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        fs::create_dir_all(parent).map_err(|e| format!("Erro ao criar pasta do zip: {e}"))?;
-    }
-    if zip_path.exists() {
-        fs::remove_file(zip_path).map_err(|e| format!("Erro ao substituir zip: {e}"))?;
-    }
-    if cfg!(windows) {
-        let script = format!(
-            "Compress-Archive -Path '{}' -DestinationPath '{}' -Force",
-            src_dir.join("*").display(),
-            zip_path.display()
-        );
-        let status = Command::new("pwsh")
-            .args(["-NoProfile", "-Command", &script])
-            .status()
-            .or_else(|_| {
-                Command::new("powershell")
-                    .args(["-NoProfile", "-Command", &script])
-                    .status()
-            })
-            .map_err(|e| format!("Falha ao compactar zip no Windows: {e}"))?;
-        if !status.success() {
-            return Err("Falha ao criar arquivo .zip da extensao.".to_string());
-        }
-        return Ok(());
-    }
-    let status = Command::new("zip")
-        .current_dir(src_dir)
-        .args(["-r", "-q", &zip_path.to_string_lossy(), "."])
-        .status()
-        .map_err(|e| format!("Falha ao executar zip: {e}"))?;
-    if !status.success() {
-        return Err("Falha ao criar arquivo .zip da extensao.".to_string());
-    }
-    Ok(())
 }
 
 pub fn pack_extension(out_dir: &Path, zip_path: Option<&Path>) -> Result<PackResult, String> {
@@ -140,7 +99,7 @@ pub fn pack_extension(out_dir: &Path, zip_path: Option<&Path>) -> Result<PackRes
         } else {
             root.join(zp)
         };
-        create_zip(&abs_out, &abs_zip)?;
+        zip_directory(&abs_out, &abs_zip)?;
         Some(abs_zip)
     } else {
         None
