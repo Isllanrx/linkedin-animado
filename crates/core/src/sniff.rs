@@ -149,7 +149,7 @@ fn parse_gif(bytes: &[u8]) -> ImageInfo {
     let label = if animated {
         format!("GIF animado ({frames} frames)")
     } else {
-        "GIF estatico".to_string()
+        "GIF estático".to_string()
     };
 
     ImageInfo {

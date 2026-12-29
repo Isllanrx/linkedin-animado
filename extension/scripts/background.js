@@ -8,12 +8,13 @@ chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() =>
 const session = chrome.storage.session;
 
 const getPending = async () => {
-  if (memoryPending && Date.now() <= memoryPending.expiresAt) return memoryPending;
+  if (memoryPending && memoryPending.b64 && Date.now() <= memoryPending.expiresAt) return memoryPending;
   const stored = (await session.get("laPending")).laPending || null;
-  if (stored && Date.now() <= stored.expiresAt) {
+  if (stored && stored.b64 && Date.now() <= stored.expiresAt) {
     memoryPending = stored;
     return stored;
   }
+  if (stored) await session.set({ laPending: null }).catch(() => undefined);
   memoryPending = null;
   return null;
 };
@@ -36,23 +37,31 @@ const armPayload = (p, disarmArmId = "") =>
       }
     : { __laDisarm: true, armId: disarmArmId };
 
+const injectHooks = async (tabId) => {
+  await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    world: "MAIN",
+    files: ["scripts/injected.js"],
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    world: "ISOLATED",
+    files: ["scripts/content.js"],
+  });
+};
+
 const sendToTab = async (tabId, payload) => {
   try {
     const res = await chrome.tabs.sendMessage(tabId, payload);
     if (!res || res.ok !== false) return true;
+  } catch {}
+  try {
+    await injectHooks(tabId);
+    const retry = await chrome.tabs.sendMessage(tabId, payload);
+    return !retry || retry.ok !== false;
   } catch {
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId, allFrames: true },
-        files: ["scripts/content.js"],
-      });
-      const retry = await chrome.tabs.sendMessage(tabId, payload);
-      return !retry || retry.ok !== false;
-    } catch {
-      return false;
-    }
+    return false;
   }
-  return false;
 };
 
 const broadcast = async (p, disarmArmId = "") => {

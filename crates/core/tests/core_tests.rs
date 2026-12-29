@@ -99,6 +99,6 @@ fn rejects_unsupported_formats_and_banner_gif_warning() {
         banner_report
             .checks
             .iter()
-            .any(|c| c.tone == Tone::Warn && c.text.contains("JPEG estatico"))
+            .any(|c| c.tone == Tone::Warn && c.text.contains("JPEG estático"))
     );
 }

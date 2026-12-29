@@ -1,4 +1,7 @@
 (() => {
+  if (window.__laBridgeHooked) return;
+  window.__laBridgeHooked = true;
+
   const pendingAcks = new Map();
 
   window.addEventListener("message", (e) => {
@@ -33,7 +36,7 @@
       const timer = window.setTimeout(() => {
         pendingAcks.delete(armId);
         resolve({ ok: false, error: "Timeout aguardando o hook da pagina" });
-      }, 1200);
+      }, 1500);
       pendingAcks.set(armId, (res) => {
         window.clearTimeout(timer);
         resolve(res);

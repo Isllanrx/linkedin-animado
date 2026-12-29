@@ -7,67 +7,73 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <header>
-      <div class="brand">
-        <img src="../icons/48.png" alt="" />
+    <header class="hero">
+      <div class="hero-left">
+        <img class="logo" src="../icons/48.png" alt="LinkedIn Animado" />
         <div>
-          <div class="brand-name">LinkedIn Animado</div>
-          <div class="brand-sub">Avatar GIF &amp; Capa HDR</div>
+          <h1 class="brand-name">LinkedIn Animado</h1>
+          <p class="brand-sub" id="engineLabel">Motor Rust WebAssembly</p>
         </div>
       </div>
-      <span class="badge">Rust WASM</span>
+      <span id="statusPill" class="pill pill-idle">Aguardando</span>
     </header>
 
-    <div class="stack">
-      <div class="modes" role="tablist" aria-label="Alvo do upload">
-        <button id="modeAvatar" class="mode-btn is-active" type="button" data-mode="avatar">Avatar (GIF / HDR)</button>
-        <button id="modeBanner" class="mode-btn" type="button" data-mode="banner">Capa (HDR PNG)</button>
-      </div>
-
-      <div id="noTab" class="callout callout-warn" hidden>
-        <div class="callout-title">Abra o LinkedIn para comecar</div>
-        <div><button id="openProfile" class="btn" type="button">Abrir meu perfil</button></div>
-      </div>
-
-      <div id="result" hidden></div>
-
-      <section class="card is-active" id="s1">
-        <div class="step-head">
-          <span class="step-num">1</span>
-          <h2 class="step-title">Escolha sua imagem</h2>
-        </div>
-        <button id="drop" class="drop" type="button">
-          <span id="thumb" class="thumb"><img id="preview" alt="" hidden /><span id="thumbIcon">+</span></span>
-          <span class="drop-text">
-            <span id="dropTitle" class="drop-title">Solte um GIF ou PNG aqui</span>
-            <span id="dropSub" class="drop-sub">ou clique para selecionar</span>
-          </span>
+    <main class="container">
+      <nav class="tabs" role="tablist" aria-label="Tipo de mídia">
+        <button id="modeAvatar" class="tab is-active" type="button" data-mode="avatar">
+          <span class="tab-title">Foto de Perfil</span>
+          <span class="tab-hint">GIF animado · PNG HDR</span>
         </button>
-        <ul id="checks" class="checks"></ul>
-        <div class="actions">
-          <button id="remove" class="btn btn-ghost" type="button" hidden>Remover arquivo</button>
+        <button id="modeBanner" class="tab" type="button" data-mode="banner">
+          <span class="tab-title">Capa do Perfil</span>
+          <span class="tab-hint">PNG HDR · 4:1</span>
+        </button>
+      </nav>
+
+      <div id="result" class="banner" hidden></div>
+
+      <section class="stage" id="drop" tabindex="0" role="button" aria-label="Selecionar imagem">
+        <div id="emptyState" class="empty-state">
+          <div class="upload-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+              <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+            </svg>
+          </div>
+          <div class="empty-title">Arraste seu GIF ou PNG aqui</div>
+          <div class="empty-sub">ou clique para escolher um arquivo do computador</div>
+        </div>
+
+        <div id="loadedState" class="loaded-state" hidden>
+          <div id="previewFrame" class="preview-frame is-avatar">
+            <img id="preview" alt="Prévia da imagem" />
+          </div>
+          <div id="fileName" class="file-name"></div>
+          <div id="metaChips" class="chips"></div>
+          <div class="stage-actions">
+            <button id="changeBtn" class="btn btn-soft" type="button">Trocar arquivo</button>
+            <button id="remove" class="btn btn-ghost" type="button">Limpar</button>
+          </div>
         </div>
         <input id="file" type="file" accept="image/gif,image/png,image/jpeg,.gif,.png,.jpg,.jpeg" hidden />
       </section>
 
-      <section class="card is-later" id="s2">
-        <div class="step-head">
-          <span class="step-num">2</span>
-          <h2 id="s2Title" class="step-title">Troque sua foto no LinkedIn</h2>
-        </div>
-        <div id="waiting" class="waiting" hidden>
-          <span class="dot"></span>
-          <span id="waitingText">Proximo upload usara seu arquivo</span>
-        </div>
-        <ol id="howList" class="how"></ol>
-        <div class="actions">
-          <button id="goProfile" class="btn btn-primary" type="button">Abrir meu perfil</button>
-        </div>
-        <p id="keepOpen" class="keep" hidden>Mantenha este painel aberto ate salvar.</p>
-      </section>
-    </div>
+      <ul id="checks" class="checks" hidden></ul>
 
-    <footer>Sem afiliacao com LinkedIn Corporation. Use por sua conta e risco.</footer>
+      <section class="action-panel" id="actionPanel">
+        <div id="actionTitle" class="action-title">Como aplicar</div>
+        <p id="actionDesc" class="action-desc"></p>
+        <div class="action-row">
+          <button id="goProfile" class="btn btn-primary btn-block" type="button">Abrir meu perfil no LinkedIn</button>
+        </div>
+        <p id="keepOpen" class="keep-note" hidden>Mantenha este painel aberto até concluir o clique em Salvar no LinkedIn.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <strong>Desenvolvido por Isllan Toso</strong>
+      <span>Projeto independente · Sem afiliação com LinkedIn</span>
+    </footer>
 
     <script type="module" src="./app.js"></script>
   </body>

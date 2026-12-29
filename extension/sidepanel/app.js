@@ -8,27 +8,26 @@ const ARM_TTL_MS = 15 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  noTab: $("noTab"),
-  openProfile: $("openProfile"),
-  goProfile: $("goProfile"),
+  engineLabel: $("engineLabel"),
+  statusPill: $("statusPill"),
   result: $("result"),
-  s1: $("s1"),
-  s2: $("s2"),
-  s2Title: $("s2Title"),
-  howList: $("howList"),
   drop: $("drop"),
-  thumb: $("thumb"),
+  emptyState: $("emptyState"),
+  loadedState: $("loadedState"),
+  previewFrame: $("previewFrame"),
   preview: $("preview"),
-  thumbIcon: $("thumbIcon"),
-  dropTitle: $("dropTitle"),
-  dropSub: $("dropSub"),
-  checks: $("checks"),
+  fileName: $("fileName"),
+  metaChips: $("metaChips"),
+  changeBtn: $("changeBtn"),
   remove: $("remove"),
   file: $("file"),
-  waiting: $("waiting"),
-  waitingText: $("waitingText"),
+  checks: $("checks"),
+  actionPanel: $("actionPanel"),
+  actionTitle: $("actionTitle"),
+  actionDesc: $("actionDesc"),
+  goProfile: $("goProfile"),
   keepOpen: $("keepOpen"),
-  modeButtons: Array.from(document.querySelectorAll(".mode-btn")),
+  modeButtons: Array.from(document.querySelectorAll(".tab")),
 };
 
 let mode = "avatar";
@@ -63,72 +62,79 @@ const openProfileTab = async (reload) => {
   }
 };
 
+function renderStatusPill(ready) {
+  if (!hasTab) {
+    els.statusPill.className = "pill pill-warn";
+    els.statusPill.textContent = "Sem aba";
+    return;
+  }
+  if (ready) {
+    els.statusPill.className = "pill pill-armed";
+    els.statusPill.textContent = "Armado";
+    return;
+  }
+  els.statusPill.className = "pill pill-idle";
+  els.statusPill.textContent = "Pronto";
+}
+
 function renderResult() {
   const box = els.result;
   box.replaceChildren();
   box.hidden = !swap && !error;
   const show = (tone, title, body, withProfileBtn) => {
-    box.className = `callout callout-${tone}`;
+    box.className = `banner banner-${tone}`;
     const t = document.createElement("div");
-    t.className = "callout-title";
+    t.className = "banner-title";
     t.textContent = title;
     const b = document.createElement("div");
     b.textContent = body;
     box.append(t, b);
     if (withProfileBtn) {
       const btn = document.createElement("button");
-      btn.className = "btn";
+      btn.className = "btn btn-primary";
       btn.type = "button";
-      btn.textContent = "Ver meu perfil";
+      btn.textContent = "Ver perfil atualizado";
       btn.onclick = () => openProfileTab(true);
       box.append(btn);
     }
   };
-  if (error) return show("bad", "Erro", error, false);
+  if (error) return show("bad", "Não foi possível armar", error, false);
   if (!swap) return;
   const failed = (s) => s != null && (s === 0 || s >= 400);
   const code = (s) => (s ? `HTTP ${s}` : "Erro de rede");
   if (failed(swap.putStatus)) {
-    show("bad", "LinkedIn rejeitou o upload", `${code(swap.putStatus)}. Prefira GIF ou PNG HDR abaixo de 3.5 MB.`, false);
+    show("bad", "Upload rejeitado pelo LinkedIn", `${code(swap.putStatus)}. Prefira GIF ou PNG HDR abaixo de 3.5 MB.`, false);
   } else if (failed(swap.saveStatus)) {
-    show("bad", "LinkedIn rejeitou ao salvar", `${code(swap.saveStatus)}. Selecione o arquivo novamente.`, false);
+    show("bad", "Falha ao salvar no LinkedIn", `${code(swap.saveStatus)}. Escolha o arquivo novamente.`, false);
   } else if (swap.saveStatus != null) {
-    show("ok", "Alteracao publicada", "Pode levar alguns segundos para atualizar em todo o LinkedIn.", true);
+    show("ok", "Publicado com sucesso", "Pode levar alguns segundos para propagar no perfil.", true);
   } else if (swap.putStatus != null) {
-    show("info", "Upload enviado", "Clique em Salvar no LinkedIn para concluir.", false);
+    show("info", "Arquivo enviado", "Clique em Salvar alterações no LinkedIn para publicar.", false);
   } else {
-    show("info", "Enviando arquivo...", "Mantenha a aba do LinkedIn aberta.", false);
+    show("info", "Enviando seu arquivo...", "Aguarde concluir sem fechar a aba do LinkedIn.", false);
   }
 }
 
-function renderInstructions() {
-  els.howList.replaceChildren();
-  const items =
-    mode === "avatar"
-      ? [
-          "Clique na sua foto de perfil no LinkedIn.",
-          "Clique em Atualizar e depois em Carregar foto.",
-          "Selecione qualquer imagem (pode ser o mesmo GIF).",
-          "Ignore a previa estatica e clique em Salvar alteracoes.",
-        ]
-      : [
-          "Clique no lapis de edicao da capa do perfil.",
-          "Clique em Editar imagem de capa e Carregar foto unica.",
-          "Use PNG HDR (para capa dinamica, use Slideshow Premium com 5 imagens 1584x396).",
-          "Clique em Salvar alteracoes.",
-        ];
-  els.s2Title.textContent = mode === "avatar" ? "Troque sua foto de perfil" : "Troque sua capa (PNG HDR)";
-  for (const text of items) {
-    const li = document.createElement("li");
-    li.textContent = text;
-    els.howList.append(li);
+function renderMetaChips() {
+  els.metaChips.replaceChildren();
+  if (!currentFile) return;
+  const r = currentFile.report;
+  const tags = [r.label, `${(r.bytes / 1024).toFixed(0)} KB`];
+  if (r.width && r.height) tags.push(`${r.width}x${r.height}`);
+  if (r.animated && r.loopsForever) tags.push("Loop infinito");
+  for (const label of tags) {
+    const span = document.createElement("span");
+    span.className = "chip";
+    span.textContent = label;
+    els.metaChips.append(span);
   }
 }
 
 function renderChecks() {
   els.checks.replaceChildren();
-  if (!currentFile) return;
-  for (const item of currentFile.report.checks) {
+  const list = currentFile ? currentFile.report.checks : [];
+  els.checks.hidden = list.length === 0;
+  for (const item of list) {
     const li = document.createElement("li");
     li.className = item.tone;
     li.textContent = item.text;
@@ -136,25 +142,51 @@ function renderChecks() {
   }
 }
 
+function renderAction(ready) {
+  els.actionPanel.classList.toggle("is-armed", ready);
+  els.keepOpen.hidden = !ready;
+  if (!hasTab) {
+    els.actionTitle.textContent = "Abra seu perfil no LinkedIn";
+    els.actionDesc.textContent = "A extensão precisa de uma aba do LinkedIn aberta para interceptar o upload.";
+    els.goProfile.textContent = "Abrir LinkedIn";
+    return;
+  }
+  if (ready) {
+    els.actionTitle.textContent = mode === "avatar" ? "Pronto para trocar o avatar" : "Pronto para trocar a capa";
+    els.actionDesc.textContent =
+      mode === "avatar"
+        ? "No LinkedIn, clique na foto de perfil > Atualizar > Carregar foto (qualquer imagem). Ignore a prévia estática e clique em Salvar alterações."
+        : "No LinkedIn, clique no lápis da capa > Editar imagem de capa > Carregar foto única e clique em Salvar alterações.";
+    els.goProfile.textContent = "Ir para meu perfil no LinkedIn";
+    return;
+  }
+  els.actionTitle.textContent = "Selecione uma imagem acima";
+  els.actionDesc.textContent =
+    mode === "avatar"
+      ? "Envie um GIF animado (320x320 ou 400x400, abaixo de 3.5 MB) ou PNG HDR para foto de perfil."
+      : "Envie um PNG HDR (1584x396) para capa. GIFs na capa são convertidos em JPEG estático pelo servidor.";
+  els.goProfile.textContent = "Abrir meu perfil no LinkedIn";
+}
+
 function render() {
   for (const btn of els.modeButtons) {
     btn.classList.toggle("is-active", btn.dataset.mode === mode);
   }
-  els.thumb.classList.toggle("is-banner", mode === "banner");
-  els.noTab.hidden = hasTab;
+  els.previewFrame.className = `preview-frame ${mode === "banner" ? "is-banner" : "is-avatar"}`;
+  els.drop.classList.toggle("is-loaded", Boolean(currentFile));
+  els.emptyState.hidden = Boolean(currentFile);
+  els.loadedState.hidden = !currentFile;
+  if (currentFile) {
+    els.fileName.textContent = currentFile.name;
+    els.engineLabel.textContent =
+      currentFile.report.engine === "wasm" ? "Motor Rust WebAssembly" : "Modo Fallback JS";
+  }
 
-  const ready = Boolean(pending) && !error;
-  els.s1.className = `card ${ready ? "is-done" : "is-active"}`;
-  els.s2.className = `card ${ready ? "is-active" : "is-later"}`;
-  els.waiting.hidden = els.keepOpen.hidden = !ready;
-  els.waitingText.textContent =
-    pending && pending.mode === "banner"
-      ? `Armado: proximo upload de capa usara ${pending.name}`
-      : `Armado: proximo upload de avatar usara ${(pending && pending.name) || "seu arquivo"}`;
-  els.remove.hidden = !currentFile;
-
+  const ready = Boolean(pending) && !error && hasTab;
+  renderStatusPill(ready);
+  renderMetaChips();
   renderChecks();
-  renderInstructions();
+  renderAction(ready);
   renderResult();
 }
 
@@ -187,22 +219,13 @@ function clearFile() {
   currentFile = null;
   if (els.preview.src) URL.revokeObjectURL(els.preview.src);
   els.preview.removeAttribute("src");
-  els.preview.hidden = true;
-  els.thumbIcon.hidden = false;
-  els.dropTitle.textContent = "Solte um GIF ou PNG aqui";
-  els.dropSub.textContent = "ou clique para selecionar";
 }
 
 async function inspectAndArm(fileObj, rawBytes) {
   try {
     const report = await inspectImageWasm(rawBytes, mode);
     if (els.preview.src) URL.revokeObjectURL(els.preview.src);
-    const url = URL.createObjectURL(fileObj);
-    els.preview.src = url;
-    els.preview.hidden = false;
-    els.thumbIcon.hidden = true;
-    els.dropTitle.textContent = fileObj.name;
-    els.dropSub.textContent = `${report.label} · ${(rawBytes.length / 1024).toFixed(0)} KB · ${report.width}x${report.height}`;
+    els.preview.src = URL.createObjectURL(fileObj);
     currentFile = { fileObj, bytes: rawBytes, b64: bytesToBase64(rawBytes), name: fileObj.name, report };
     error = null;
     await syncPending();
@@ -250,17 +273,27 @@ for (const btn of els.modeButtons) {
     const next = btn.dataset.mode;
     if (!next || next === mode) return;
     mode = next;
-    if (currentFile) {
-      await inspectAndArm(currentFile.fileObj, currentFile.bytes);
-    } else {
-      await syncPending();
-    }
+    if (currentFile) await inspectAndArm(currentFile.fileObj, currentFile.bytes);
+    else await syncPending();
   };
 }
 
-els.openProfile.onclick = () => openProfileTab(false);
 els.goProfile.onclick = () => openProfileTab(false);
-els.drop.onclick = () => els.file.click();
+els.drop.onclick = (e) => {
+  if (e.target.closest("button")) return;
+  if (!currentFile) els.file.click();
+};
+els.drop.onkeydown = (e) => {
+  if ((e.key === "Enter" || e.key === " ") && !currentFile) {
+    e.preventDefault();
+    els.file.click();
+  }
+};
+els.changeBtn.onclick = () => els.file.click();
+els.remove.onclick = () => {
+  clearFile();
+  syncPending();
+};
 els.file.onchange = () => {
   const f = els.file.files && els.file.files[0];
   if (f) pick(f);
@@ -276,10 +309,6 @@ els.drop.ondrop = (e) => {
   els.drop.classList.remove("is-over");
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) pick(f);
-};
-els.remove.onclick = () => {
-  clearFile();
-  syncPending();
 };
 
 checkTabs();

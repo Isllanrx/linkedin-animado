@@ -66,13 +66,13 @@ pub fn inspect_bytes(bytes: &[u8], mode: TargetMode) -> InspectionReport {
             if !info.animated {
                 checks.push(CheckItem {
                     tone: Tone::Warn,
-                    text: "Apenas 1 frame detectado; este GIF nao possui animacao.".to_string(),
+                    text: "Apenas 1 frame detectado; este GIF não possui animação.".to_string(),
                 });
             } else if mode == TargetMode::Avatar {
                 checks.push(CheckItem {
                     tone: Tone::Ok,
                     text: format!(
-                        "Mantem animacao na foto de perfil ({} frames).",
+                        "Mantém animação na foto de perfil ({} frames).",
                         info.frames
                     ),
                 });
@@ -85,7 +85,7 @@ pub fn inspect_bytes(bytes: &[u8], mode: TargetMode) -> InspectionReport {
             } else {
                 checks.push(CheckItem {
                     tone: Tone::Warn,
-                    text: "Na capa, o servidor do LinkedIn converte GIF em JPEG estatico. Use PNG HDR ou Slideshow Premium.".to_string(),
+                    text: "Na capa, o servidor do LinkedIn converte GIF em JPEG estático. Use PNG HDR ou Slideshow Premium.".to_string(),
                 });
             }
         }
@@ -98,20 +98,20 @@ pub fn inspect_bytes(bytes: &[u8], mode: TargetMode) -> InspectionReport {
             } else {
                 checks.push(CheckItem {
                     tone: Tone::Warn,
-                    text: "PNG comum sem perfil HDR nem animacao.".to_string(),
+                    text: "PNG comum sem perfil HDR nem animação.".to_string(),
                 });
             }
         }
         ImageFormat::Apng => {
             checks.push(CheckItem {
                 tone: Tone::Bad,
-                text: "APNG e achatado para 1 frame no servidor. Converta para GIF usando a CLI linkedin-animado.".to_string(),
+                text: "APNG é achatado para 1 frame no servidor. Converta para GIF usando a CLI linkedin-animado.".to_string(),
             });
         }
         ImageFormat::Jpeg => {
             checks.push(CheckItem {
                 tone: Tone::Warn,
-                text: "JPEG estatico nao precisa de substituicao; envie normalmente no LinkedIn."
+                text: "JPEG estático não precisa de substituição; envie normalmente no LinkedIn."
                     .to_string(),
             });
         }
@@ -131,7 +131,7 @@ pub fn inspect_bytes(bytes: &[u8], mode: TargetMode) -> InspectionReport {
         ImageFormat::Unknown => {
             checks.push(CheckItem {
                 tone: Tone::Bad,
-                text: "Arquivo nao reconhecido. Selecione um GIF animado ou PNG HDR.".to_string(),
+                text: "Arquivo não reconhecido. Selecione um GIF animado ou PNG HDR.".to_string(),
             });
         }
     }
@@ -148,7 +148,7 @@ pub fn inspect_bytes(bytes: &[u8], mode: TargetMode) -> InspectionReport {
         checks.push(CheckItem {
             tone: Tone::Warn,
             text: format!(
-                "{:.2} MB pode sofrer recompressao severa. Prefira abaixo de 3.5 MB.",
+                "{:.2} MB pode sofrer recompressão severa. Prefira abaixo de 3.5 MB.",
                 bytes.len() as f64 / 1_048_576.0
             ),
         });
